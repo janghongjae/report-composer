@@ -1,0 +1,103 @@
+package io.github.hjjang.reportcomposer.compose;
+
+import io.github.hjjang.reportcomposer.entitlement.Entitlements;
+import io.github.hjjang.reportcomposer.layout.BaseLayout;
+import io.github.hjjang.reportcomposer.layout.LayoutOverlay;
+import io.github.hjjang.reportcomposer.layout.LayoutResolver;
+import io.github.hjjang.reportcomposer.layout.ResolvedLayout;
+import io.github.hjjang.reportcomposer.model.ReportDocument;
+import io.github.hjjang.reportcomposer.model.Section;
+import io.github.hjjang.reportcomposer.section.SectionRegistry;
+import io.github.hjjang.reportcomposer.section.SectionSource;
+
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+/**
+ * 공통 구성에 테넌트 변형과 권한을 적용해 리포트 한 부를 조립한다.
+ *
+ * <p>테넌트가 늘어나도 이 클래스와 섹션 구현은 바뀌지 않는다. 바뀌는 것은 변형 설정뿐이다.
+ *
+ * @param <S> 리포트를 만들 원본 데이터
+ *
+ * @author hjjang
+ */
+public class ReportComposer<S> {
+
+    private final SectionRegistry<S> registry;
+    private final BaseLayout baseLayout;
+    private final Map<String, LayoutOverlay> overlays;
+    private final Entitlements entitlements;
+    private final LayoutResolver resolver = new LayoutResolver();
+
+    public ReportComposer(SectionRegistry<S> registry, BaseLayout baseLayout,
+                          Map<String, LayoutOverlay> overlays, Entitlements entitlements) {
+        this.registry = registry;
+        this.baseLayout = baseLayout;
+        this.overlays = Map.copyOf(overlays);
+        this.entitlements = entitlements;
+        verifyEverySectionIsRegistered();
+    }
+
+    /**
+     * 구성이 가리키는 섹션이 전부 등록돼 있는지 조립 전에 확인한다.
+     *
+     * <p>오타 하나로 섹션이 조용히 빠지는 것이 가장 나쁘다. 문서가 만들어지긴 하는데 내용이 하나 비어 있고,
+     * 고객사에 나간 뒤에야 발견된다. 그래서 구성 시점에 끊는다.
+     */
+    private void verifyEverySectionIsRegistered() {
+        Set<String> referenced = new LinkedHashSet<>(baseLayout.sectionIds());
+        overlays.values().forEach(overlay -> referenced.addAll(overlay.referencedSections()));
+        List<String> unknown = referenced.stream()
+                .filter(sectionId -> registry.find(sectionId) == null)
+                .toList();
+        if (!unknown.isEmpty()) {
+            throw new IllegalStateException("[composer] 등록되지 않은 섹션을 가리킵니다: " + unknown);
+        }
+    }
+
+    public Composition compose(S source, String tenantId, DocumentHeader header) {
+        ResolvedLayout layout = resolver.resolve(
+                tenantId, baseLayout, overlays.getOrDefault(tenantId, LayoutOverlay.none()));
+
+        List<Section> sections = new ArrayList<>();
+        List<CompositionNote> notes = new ArrayList<>();
+        for (String sectionId : layout.sectionIds()) {
+            SectionSource<S> sectionSource = registry.find(sectionId);
+            String feature = sectionSource.requiredFeature();
+            if (!entitlements.allows(tenantId, feature)) {
+                notes.add(CompositionNote.omitted(sectionId, "허용되지 않은 기능: " + feature));
+                continue;
+            }
+            Section built = sectionSource.build(source);
+            if (built == null) {
+                notes.add(CompositionNote.omitted(sectionId, "담을 내용이 없음"));
+                continue;
+            }
+            sections.add(applyTenantWording(built, layout));
+            notes.add(CompositionNote.included(sectionId));
+        }
+        return new Composition(tenantId, document(header, layout, sections), notes);
+    }
+
+    private Section applyTenantWording(Section section, ResolvedLayout layout) {
+        String overriddenHeading = layout.headings().get(section.id());
+        Section headed = overriddenHeading == null ? section : section.withHeading(overriddenHeading);
+        return TermSubstitution.apply(headed, layout.terms());
+    }
+
+    private ReportDocument document(DocumentHeader header, ResolvedLayout layout, List<Section> sections) {
+        Map<String, String> meta = new LinkedHashMap<>();
+        header.meta().forEach((key, value) ->
+                meta.put(key, TermSubstitution.apply(value, layout.terms())));
+        return new ReportDocument(
+                TermSubstitution.apply(header.title(), layout.terms()),
+                TermSubstitution.apply(header.subtitle(), layout.terms()),
+                meta,
+                sections);
+    }
+}

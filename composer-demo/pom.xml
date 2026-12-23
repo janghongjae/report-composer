@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+  <parent>
+    <groupId>io.github.hjjang</groupId>
+    <artifactId>report-composer-parent</artifactId>
+    <version>0.1.0-SNAPSHOT</version>
+  </parent>
+  <artifactId>composer-demo</artifactId>
+  <description>테넌트 셋을 설정만으로 만들어 세 형식으로 뽑는 실행 예제</description>
+
+  <dependencies>
+    <dependency>
+      <groupId>io.github.hjjang</groupId>
+      <artifactId>composer-core</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>io.github.hjjang</groupId>
+      <artifactId>composer-xlsx</artifactId>
+    </dependency>
+  </dependencies>
+
+  <build>
+    <plugins>
+      <plugin>
+        <groupId>org.codehaus.mojo</groupId>
+        <artifactId>exec-maven-plugin</artifactId>
+        <version>3.5.0</version>
+        <configuration>
+          <mainClass>io.github.hjjang.reportcomposer.demo.ComposerDemo</mainClass>
+          <systemProperties>
+            <systemProperty>
+              <key>log4j2.loggerContextFactory</key>
+              <value>org.apache.logging.log4j.simple.SimpleLoggerContextFactory</value>
+            </systemProperty>
+          </systemProperties>
+        </configuration>
+      </plugin>
+    </plugins>
+  </build>
+</project>
