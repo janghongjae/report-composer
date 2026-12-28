@@ -44,7 +44,8 @@ final class SampleReport {
                         source -> List.of("응시자별 상세 분석입니다."), PREMIUM_DETAIL),
                 narrative("appendix", "부록", source -> List.of("부록 내용."), null),
                 narrative("altSummary", "요약 (간이)", source -> List.of("간이 요약입니다."), null),
-                narrative("comments", "코멘트", Source::comments, null));
+                narrative("comments", "코멘트", Source::comments, null),
+                broken());
     }
 
     private static SectionSource<Source> narrative(String id, String heading,
@@ -65,6 +66,21 @@ final class SampleReport {
             public Section build(Source source) {
                 List<String> paragraphs = body.apply(source);
                 return paragraphs.isEmpty() ? null : new NarrativeSection(id, heading, paragraphs);
+            }
+        };
+    }
+
+    /** 조립 도중 터지는 섹션. 예외 격리 정책을 확인하는 데 쓴다. */
+    private static SectionSource<Source> broken() {
+        return new SectionSource<>() {
+            @Override
+            public String sectionId() {
+                return "broken";
+            }
+
+            @Override
+            public Section build(Source source) {
+                throw new IllegalStateException("원본에서 값을 찾지 못함");
             }
         };
     }

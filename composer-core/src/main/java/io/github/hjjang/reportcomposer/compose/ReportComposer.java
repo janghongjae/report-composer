@@ -32,14 +32,23 @@ public class ReportComposer<S> {
     private final BaseLayout baseLayout;
     private final Map<String, LayoutOverlay> overlays;
     private final Entitlements entitlements;
+    private final SectionFailurePolicy failurePolicy;
     private final LayoutResolver resolver = new LayoutResolver();
 
+    /** 섹션이 터지면 조립 전체를 실패시킨다. 격리가 필요하면 정책을 명시해 쓴다. */
     public ReportComposer(SectionRegistry<S> registry, BaseLayout baseLayout,
                           Map<String, LayoutOverlay> overlays, Entitlements entitlements) {
+        this(registry, baseLayout, overlays, entitlements, SectionFailurePolicy.FAIL_FAST);
+    }
+
+    public ReportComposer(SectionRegistry<S> registry, BaseLayout baseLayout,
+                          Map<String, LayoutOverlay> overlays, Entitlements entitlements,
+                          SectionFailurePolicy failurePolicy) {
         this.registry = registry;
         this.baseLayout = baseLayout;
         this.overlays = Map.copyOf(overlays);
         this.entitlements = entitlements;
+        this.failurePolicy = failurePolicy;
         verifyEverySectionIsRegistered();
         verifyNoTenantDuplicatesSections();
     }
@@ -106,7 +115,22 @@ public class ReportComposer<S> {
                 notes.add(CompositionNote.omitted(sectionId, "허용되지 않은 기능: " + feature));
                 continue;
             }
-            Section built = sectionSource.build(source);
+            Section built;
+            try {
+                built = sectionSource.build(source);
+            } catch (RuntimeException e) {
+                // 섹션 하나가 터졌을 때 무엇을 할지는 호출자가 정한다.
+                // 기본값은 전체 실패다. 섹션이 빠진 문서가 나가는 쪽이 더 나쁠 수 있기 때문이다.
+                if (failurePolicy == SectionFailurePolicy.FAIL_FAST) {
+                    throw new IllegalStateException(
+                            "[composer] 섹션 조립에 실패했습니다. tenant=%s section=%s"
+                                    .formatted(tenantId, sectionId), e);
+                }
+                notes.add(CompositionNote.failed(sectionId,
+                        "조립 중 오류: " + e.getClass().getSimpleName()
+                                + (e.getMessage() == null ? "" : " - " + e.getMessage())));
+                continue;
+            }
             if (built == null) {
                 notes.add(CompositionNote.omitted(sectionId, "담을 내용이 없음"));
                 continue;
