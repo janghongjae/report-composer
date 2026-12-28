@@ -55,6 +55,9 @@ final class TenantCatalog {
                 .grant("tenant-base",
                         DiagnosisSections.FEATURE_TREND, DiagnosisSections.FEATURE_RECOMMENDATION)
                 .grant("tenant-review-first", DiagnosisSections.FEATURE_TREND)
+                // 유료 구성 요소를 사지 않은 테넌트. 등록은 해 둔다.
+                // 빼 두면 오타와 구분되지 않아, 섹션이 통째로 빠진 리포트가 조용히 나간다.
+                .known("tenant-brief")
                 .build();
     }
 }

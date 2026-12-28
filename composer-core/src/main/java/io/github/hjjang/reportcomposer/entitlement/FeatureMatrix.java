@@ -23,6 +23,11 @@ public class FeatureMatrix implements Entitlements {
     }
 
     @Override
+    public boolean knows(String tenantId) {
+        return granted.containsKey(tenantId);
+    }
+
+    @Override
     public boolean allows(String tenantId, String feature) {
         if (feature == null) {
             return true;
@@ -36,6 +41,12 @@ public class FeatureMatrix implements Entitlements {
     public static final class Builder {
 
         private final Map<String, Set<String>> granted = new LinkedHashMap<>();
+
+        /** 유료 기능 없이 테넌트만 등록한다. 오타와 구분하기 위한 자리다. */
+        public Builder known(String tenantId) {
+            granted.computeIfAbsent(tenantId, id -> new LinkedHashSet<>());
+            return this;
+        }
 
         public Builder grant(String tenantId, String... features) {
             granted.computeIfAbsent(tenantId, id -> new LinkedHashSet<>()).addAll(Set.of(features));

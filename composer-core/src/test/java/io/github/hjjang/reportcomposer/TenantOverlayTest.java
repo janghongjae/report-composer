@@ -166,6 +166,7 @@ class TenantOverlayTest {
     void sectionsBeyondEntitlementAreOmitted() {
         FeatureMatrix matrix = FeatureMatrix.builder()
                 .grant("paid", SampleReport.PREMIUM_DETAIL)
+                .known("free")
                 .build();
         ReportComposer<SampleReport.Source> composer = composerWith(Map.of(), matrix);
 

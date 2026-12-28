@@ -1,6 +1,7 @@
 package io.github.hjjang.reportcomposer.layout;
 
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
 
 /**
@@ -27,8 +28,20 @@ public class LayoutResolver {
                 sectionIds.add(sectionId);
             }
         }
-        return new ResolvedLayout(tenantId, reorder(sectionIds, overlay.order()),
+        return new ResolvedLayout(tenantId, reorder(distinct(sectionIds), overlay.order()),
                 overlay.headings(), overlay.terms());
+    }
+
+    /**
+     * 같은 식별자가 두 번 들어오면 앞의 것만 남긴다.
+     *
+     * <p>치환 대상이 이미 공통에 있는 섹션이면 같은 식별자가 둘이 된다.
+     * 그대로 두면 같은 섹션이 두 번 렌더되고, HTML 식별자가 겹치며 엑셀은 시트가 둘로 갈린다.
+     * 다만 여기서 조용히 합치면 설정이 틀렸다는 사실이 묻히므로,
+     * 조립기를 만들 때 미리 끊는다({@code ReportComposer}).
+     */
+    private List<String> distinct(List<String> sectionIds) {
+        return new ArrayList<>(new LinkedHashSet<>(sectionIds));
     }
 
     private List<String> reorder(List<String> sectionIds, List<String> requested) {
@@ -37,7 +50,7 @@ public class LayoutResolver {
         }
         List<String> reordered = new ArrayList<>();
         for (String sectionId : requested) {
-            if (sectionIds.contains(sectionId)) {
+            if (sectionIds.contains(sectionId) && !reordered.contains(sectionId)) {
                 reordered.add(sectionId);
             }
         }

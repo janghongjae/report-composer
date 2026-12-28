@@ -41,6 +41,7 @@ public class ReportComposer<S> {
         this.overlays = Map.copyOf(overlays);
         this.entitlements = entitlements;
         verifyEverySectionIsRegistered();
+        verifyNoTenantDuplicatesSections();
     }
 
     /**
@@ -60,7 +61,39 @@ public class ReportComposer<S> {
         }
     }
 
+    /**
+     * 변형을 얹었을 때 같은 섹션이 두 번 들어오는 테넌트가 없는지 확인한다.
+     *
+     * <p>치환 대상이 이미 공통에 있는 섹션이거나 순서 재지정에 같은 식별자가 두 번 들어오면
+     * 같은 섹션이 두 벌 나간다. 조립기는 앞의 것만 남기지만, 그렇게 조용히 합치면
+     * 설정이 틀렸다는 사실이 묻힌다. 섹션 오타와 같은 자리에서 끊는다.
+     */
+    private void verifyNoTenantDuplicatesSections() {
+        overlays.forEach((tenantId, overlay) -> {
+            List<String> ids = new ArrayList<>(baseLayout.sectionIds());
+            ids.replaceAll(id -> overlay.replaced().getOrDefault(id, id));
+            ids.removeIf(overlay.removed()::contains);
+            List<String> duplicated = ids.stream()
+                    .filter(id -> ids.indexOf(id) != ids.lastIndexOf(id))
+                    .distinct()
+                    .toList();
+            List<String> repeatedOrder = overlay.order().stream()
+                    .filter(id -> overlay.order().indexOf(id) != overlay.order().lastIndexOf(id))
+                    .distinct()
+                    .toList();
+            if (!duplicated.isEmpty() || !repeatedOrder.isEmpty()) {
+                throw new IllegalStateException(
+                        "[composer] 같은 섹션이 두 번 들어오는 구성입니다. tenant=%s 치환 충돌=%s 순서 중복=%s"
+                                .formatted(tenantId, duplicated, repeatedOrder));
+            }
+        });
+    }
+
     public Composition compose(S source, String tenantId, DocumentHeader header) {
+        if (!entitlements.knows(tenantId)) {
+            throw new IllegalArgumentException(
+                    "[composer] 등록되지 않은 테넌트입니다: " + tenantId);
+        }
         ResolvedLayout layout = resolver.resolve(
                 tenantId, baseLayout, overlays.getOrDefault(tenantId, LayoutOverlay.none()));
 
