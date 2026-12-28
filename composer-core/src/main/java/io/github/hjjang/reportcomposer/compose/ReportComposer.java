@@ -91,12 +91,15 @@ public class ReportComposer<S> {
     }
 
     private ReportDocument document(DocumentHeader header, ResolvedLayout layout, List<Section> sections) {
+        // 라벨은 말이므로 바꾸고, 값은 데이터이므로 그대로 둔다.
+        // 표지 meta 값에는 대상자 이름처럼 치환되면 안 되는 것이 들어온다.
         Map<String, String> meta = new LinkedHashMap<>();
-        header.meta().forEach((key, value) ->
-                meta.put(key, TermSubstitution.apply(value, layout.terms())));
+        header.meta().forEach((label, value) ->
+                meta.put(TermSubstitution.apply(label, layout.terms()), value));
+        // 부제는 호출자가 넘기는 자유 값이라 말인지 데이터인지 구분할 수 없다. 건드리지 않는다.
         return new ReportDocument(
                 TermSubstitution.apply(header.title(), layout.terms()),
-                TermSubstitution.apply(header.subtitle(), layout.terms()),
+                header.subtitle(),
                 meta,
                 sections);
     }

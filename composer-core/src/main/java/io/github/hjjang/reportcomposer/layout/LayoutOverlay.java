@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Collections;
 import java.util.Map;
 import java.util.Set;
 
@@ -32,11 +33,11 @@ public record LayoutOverlay(
 
     public LayoutOverlay {
         removed = Set.copyOf(removed);
-        replaced = Map.copyOf(replaced);
+        replaced = ordered(replaced);
         appended = List.copyOf(appended);
         order = List.copyOf(order);
-        headings = Map.copyOf(headings);
-        terms = Map.copyOf(terms);
+        headings = ordered(headings);
+        terms = ordered(terms);
     }
 
     /** 공통을 그대로 쓰는 테넌트. */
@@ -105,5 +106,16 @@ public record LayoutOverlay(
         public LayoutOverlay build() {
             return new LayoutOverlay(removed, replaced, appended, order, headings, terms);
         }
+    }
+
+    /**
+     * 선언한 순서를 지키는 불변 맵.
+     *
+     * <p>{@code Map.copyOf}는 순회 순서를 보장하지 않고 실행마다 달라진다.
+     * 용어 치환은 앞 규칙의 결과에 뒤 규칙이 다시 걸릴 수 있어 순서가 결과를 바꾸므로,
+     * 그대로 쓰면 같은 설정이 실행마다 다른 리포트를 낸다.
+     */
+    private static Map<String, String> ordered(Map<String, String> source) {
+        return Collections.unmodifiableMap(new LinkedHashMap<>(source));
     }
 }
