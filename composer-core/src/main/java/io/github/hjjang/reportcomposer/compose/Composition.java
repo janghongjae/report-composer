@@ -1,5 +1,6 @@
 package io.github.hjjang.reportcomposer.compose;
 
+import io.github.hjjang.reportcomposer.layout.ResolvedLayout;
 import io.github.hjjang.reportcomposer.model.ReportDocument;
 
 import java.util.List;
@@ -7,9 +8,16 @@ import java.util.List;
 /**
  * 조립 결과와 그 과정의 기록.
  *
+ * <p>문서만 들고 있으면 "이 리포트가 어떤 설정으로 나갔나"에 답할 수 없다.
+ * 설정은 그 사이에 바뀌었을 수 있어, 나중에 다시 조립해 보는 것으로는 재현이 되지 않는다.
+ * 그래서 확정된 구성을 결과에 함께 남긴다. 잘못 나간 리포트를 되짚는 출발점이다.
+ *
+ * @param layout 이 문서를 만들어 낸 확정 구성. 섹션 차례·제목·용어가 들어 있다
+ *
  * @author hjjang
  */
-public record Composition(String tenantId, ReportDocument document, List<CompositionNote> notes) {
+public record Composition(String tenantId, ResolvedLayout layout,
+                          ReportDocument document, List<CompositionNote> notes) {
 
     public Composition {
         notes = List.copyOf(notes);

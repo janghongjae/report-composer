@@ -138,7 +138,7 @@ public class ReportComposer<S> {
             sections.add(applyTenantWording(built, layout));
             notes.add(CompositionNote.included(sectionId));
         }
-        return new Composition(tenantId, document(header, layout, sections), notes);
+        return new Composition(tenantId, layout, document(header, layout, sections), notes);
     }
 
     private Section applyTenantWording(Section section, ResolvedLayout layout) {
